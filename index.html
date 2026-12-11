@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>卓球大会 申込書 PDF作成ツール（単体版）</title>
+  <title>卓球大会 申込書 PDF作成ツール</title>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script src="https://unpkg.com/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
   <style>
@@ -208,21 +208,6 @@
     </div>
   </div>
 
-  <!-- ファイル予備選択（同一フォルダに置けない・読み込めない場合用） -->
-  <div class="card">
-    <h2>様式PDF・フォント（同じフォルダにあれば自動読込）</h2>
-    <div class="grid-2">
-      <div class="field" style="margin-bottom:0;">
-        <label>様式PDF（2026rigu.pdf）</label>
-        <input type="file" id="pdfFileInput" accept="application/pdf" />
-      </div>
-      <div class="field" style="margin-bottom:0;">
-        <label>日本語フォント（NotoSansJP-Regular.ttf）</label>
-        <input type="file" id="fontFileInput" accept=".ttf" />
-      </div>
-    </div>
-  </div>
-
   <form id="appForm" onsubmit="event.preventDefault(); generatePDF();">
     <!-- 1. 団体リーグ -->
     <div id="form-team" class="form-section">
@@ -338,7 +323,7 @@
       </div>
       <div class="field">
         <label>申込責任者 住所</label>
-        <input type="text" id="common_rep_addr" placeholder="例：高知県吾川郡いの町..." />
+        <input type="text" id="common_rep_addr" placeholder="例：高知県高知市..." />
       </div>
       <div class="grid-2">
         <div class="field">
@@ -376,8 +361,8 @@
 </div>
 
 <script>
-  const DEFAULT_PDF_PATH = './2026rigu.pdf';
-  const DEFAULT_FONT_PATH = './NotoSansJP-Regular.ttf';
+  const PDF_PATH = './2026rigu.pdf';
+  const FONT_PATH = './NotoSansJP-Regular.ttf';
   const STORAGE_PREFIX = 'kochi_tt_league_standalone_v1_';
   let currentTab = 'team';
 
@@ -536,36 +521,27 @@
     }
   }
 
-  async function loadAsset(fileInputId, defaultPath, label) {
-    const input = document.getElementById(fileInputId);
-    if (input && input.files && input.files[0]) {
-      return await input.files[0].arrayBuffer();
-    }
-    const res = await fetch(defaultPath);
+  async function fetchAsset(path, label) {
+    const res = await fetch(path);
     if (!res.ok) {
-      throw new Error(`${label}（${defaultPath}）を読み込めませんでした。上のファイル選択から選んでください。`);
+      throw new Error(`${label}（${path}）の読み込みに失敗しました（HTTP ${res.status}）。同じフォルダに配置されているか確認してください。`);
     }
     return await res.arrayBuffer();
   }
 
-const COORDS = {
+  const COORDS = {
     team: {
       pageIndex: 0,
       fields: {
-        // 1行上へ移動
         team_period:     { x: 145, y: 680, size: 11 },
         team_gender:     { x: 465, y: 680, size: 11 },
-        // 1行上へ移動
         team_name:       { x: 145, y: 652, size: 11 },
         team_prev_div:   { x: 465, y: 652, size: 11 },
-        // 監督以下を1行下へ移動（監督: 571、選手1〜10: 544 から 27.1pt 刻み）
         team_director:   { x: 245, y: 571, size: 11 },
         playersStart:    { x: 245, y: 544, stepY: 27.1, count: 10, prefix: 'team_player_', size: 11 },
-        // 日付を少し下へ調整
         common_year:     { x: 108, y: 256, size: 10 },
         common_month:    { x: 170, y: 256, size: 10 },
         common_day:      { x: 226, y: 256, size: 10 },
-        // 申込責任者欄（住所は文字数に応じて自動縮小）
         common_rep_addr: { x: 356, y: 158, size: 9.5 },
         common_rep_name: { x: 365, y: 132, size: 10.5 },
         common_tel1:     { x: 365, y: 106, size: 10 },
@@ -621,8 +597,8 @@ const COORDS = {
 
     try {
       const [pdfBytes, fontBytes] = await Promise.all([
-        loadAsset('pdfFileInput', DEFAULT_PDF_PATH, '様式PDF'),
-        loadAsset('fontFileInput', DEFAULT_FONT_PATH, '日本語フォント')
+        fetchAsset(PDF_PATH, '様式PDF'),
+        fetchAsset(FONT_PATH, '日本語フォント')
       ]);
 
       const srcDoc = await PDFLib.PDFDocument.load(pdfBytes);
@@ -645,7 +621,7 @@ const COORDS = {
         });
       };
 
-        Object.entries(cfg.fields).forEach(([key, pos]) => {
+      Object.entries(cfg.fields).forEach(([key, pos]) => {
         if (key === 'playersStart') {
           for (let i = 1; i <= pos.count; i++) {
             const val = document.getElementById(pos.prefix + i)?.value || '';
