@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>卓球大会 申込書 PDF作成ツール（単体版）</title>
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://unpkg.com/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
+  <style>
+    :root {
+      --primary: #1565c0;
+      --primary-dark: #0d47a1;
+      --accent: #2e7d32;
+      --danger: #c62828;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --border: #d0d7de;
+      --text: #1f2328;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 16px;
+      line-height: 1.5;
+    }
+    .container { max-width: 820px; margin: 0 auto; }
+    header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin-bottom: 14px;
+    }
+    h1 { font-size: 1.2rem; margin: 0 0 8px 0; color: var(--primary-dark); }
+    .privacy-note {
+      font-size: 0.84rem;
+      background: #e8f5e9;
+      color: #1b5e20;
+      padding: 8px 12px;
+      border-radius: 6px;
+      margin: 0;
+    }
+    #msgBox {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      white-space: pre-wrap;
+    }
+    #msgBox.info { display: block; background: #e3f2fd; color: #0d47a1; border: 1px solid #90caf9; }
+    #msgBox.success { display: block; background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
+    #msgBox.error { display: block; background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tab-btn {
+      flex: 1;
+      padding: 11px 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .storage-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+    }
+    .storage-info { font-size: 0.82rem; color: #57606a; }
+    .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+    button.sub-btn {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.sub-btn:hover { background: #f0f3f6; }
+    button.sub-btn.danger { color: var(--danger); border-color: #f5c6cb; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .card h2 {
+      font-size: 1.02rem;
+      margin: 0 0 12px 0;
+      padding-bottom: 6px;
+      border-bottom: 2px solid #eaeef2;
+      color: var(--primary-dark);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+    input[type="text"], select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.92rem;
+    }
+    .tel-row { display: flex; align-items: center; gap: 6px; }
+    .tel-row input { text-align: center; }
+    .player-row {
+      display: grid;
+      grid-template-columns: 64px 1fr;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .player-label { font-size: 0.85rem; font-weight: 600; color: #424a53; }
+    .ind-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    .ind-table th, .ind-table td { border: 1px solid var(--border); padding: 5px; text-align: center; }
+    .ind-table th { background: #f6f8fa; }
+    .ind-table input, .ind-table select { padding: 4px 6px; font-size: 0.86rem; }
+    .fee-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-top: 12px;
+      font-size: 0.9rem;
+    }
+    .fee-box strong { color: var(--primary-dark); font-size: 1.02rem; }
+    .submit-area { text-align: center; margin: 22px 0 16px; }
+    .primary-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 14px 28px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .primary-btn:hover { background: #1b5e20; }
+    #downloadArea {
+      display: none;
+      text-align: center;
+      background: #e8f5e9;
+      border: 1px solid #81c784;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 24px;
+    }
+    #downloadLink {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 10px 20px;
+      background: var(--primary);
+      color: #fff;
+      text-decoration: none;
+      border-radius: 6px;
+      font-weight: bold;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>卓球大会 申込書 PDF作成ツール</h1>
+    <p class="privacy-note">
+      🔒 入力データはサーバーに保存されません。端末内（ブラウザ）保存とPDF出力をすべて手元で行います。
+    </p>
+  </header>
+
+  <div id="msgBox"></div>
+
+  <!-- 種目切り替えタブ -->
+  <div class="tabs">
+    <button type="button" class="tab-btn active" data-type="team" onclick="switchTab('team')">① 団体リーグ</button>
+    <button type="button" class="tab-btn" data-type="doubles" onclick="switchTab('doubles')">② ダブルス団体</button>
+    <button type="button" class="tab-btn" data-type="individual" onclick="switchTab('individual')">③ 個人リーグ</button>
+  </div>
+
+  <!-- 端末保存コントロール -->
+  <div class="storage-bar">
+    <span class="storage-info" id="storageStatus">端末内保存：未保存</span>
+    <div class="btn-group">
+      <button type="button" class="sub-btn" onclick="loadFromLocal()">📂 前回の入力を呼び出す</button>
+      <button type="button" class="sub-btn" onclick="saveToLocal(true)">💾 今の内容を端末に保存</button>
+      <button type="button" class="sub-btn danger" onclick="clearLocal()">🗑 入力・保存データを消去</button>
+    </div>
+  </div>
+
+  <!-- ファイル予備選択（同一フォルダに置けない・読み込めない場合用） -->
+  <div class="card">
+    <h2>様式PDF・フォント（同じフォルダにあれば自動読込）</h2>
+    <div class="grid-2">
+      <div class="field" style="margin-bottom:0;">
+        <label>様式PDF（2026rigu.pdf）</label>
+        <input type="file" id="pdfFileInput" accept="application/pdf" />
+      </div>
+      <div class="field" style="margin-bottom:0;">
+        <label>日本語フォント（NotoSansJP-Regular.ttf）</label>
+        <input type="file" id="fontFileInput" accept=".ttf" />
+      </div>
+    </div>
+  </div>
+
+  <form id="appForm" onsubmit="event.preventDefault(); generatePDF();">
+    <!-- 1. 団体リーグ -->
+    <div id="form-team" class="form-section">
+      <div class="card">
+        <h2>基本情報（団体リーグ）</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label>開催期</label>
+            <input type="text" id="team_period" placeholder="例：令和8年度前期" />
+          </div>
+          <div class="field">
+            <label>性別</label>
+            <select id="team_gender">
+              <option value="">選択してください</option>
+              <option value="男子">男子</option>
+              <option value="女子">女子</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>チーム名</label>
+            <input type="text" id="team_name" placeholder="例：卓泉会A" />
+          </div>
+          <div class="field">
+            <label>前回リーグ（部）</label>
+            <input type="text" id="team_prev_div" placeholder="例：2" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>監督・出場選手（最大10名）</h2>
+        <div class="player-row">
+          <span class="player-label">監督</span>
+          <input type="text" id="team_director" placeholder="監督氏名" />
+        </div>
+        <div id="team_players_container"></div>
+      </div>
+    </div>
+
+    <!-- 2. ダブルス団体 -->
+    <div id="form-doubles" class="form-section hidden">
+      <div class="card">
+        <h2>基本情報（ダブルス団体）</h2>
+        <div class="field">
+          <label>チーム名</label>
+          <input type="text" id="dbl_name" placeholder="例：卓泉会" />
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>監督・主将・選手（最大6名）</h2>
+        <div class="player-row">
+          <span class="player-label">監督</span>
+          <input type="text" id="dbl_director" placeholder="監督氏名" />
+        </div>
+        <div class="player-row">
+          <span class="player-label">主将</span>
+          <input type="text" id="dbl_captain" placeholder="主将氏名" />
+        </div>
+        <div id="dbl_players_container"></div>
+      </div>
+    </div>
+
+    <!-- 3. 個人リーグ -->
+    <div id="form-individual" class="form-section hidden">
+      <div class="card">
+        <h2>基本情報（総合個人リーグ）</h2>
+        <div class="field">
+          <label>所属名</label>
+          <input type="text" id="ind_org" placeholder="例：卓泉会" />
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>出場選手一覧（最大30名）</h2>
+        <div style="overflow-x:auto;">
+          <table class="ind-table">
+            <thead>
+              <tr>
+                <th style="width:40px;">No</th>
+                <th>選手名</th>
+                <th style="width:82px;">性別</th>
+                <th style="width:105px;">区分</th>
+                <th style="width:90px;">希望部</th>
+              </tr>
+            </thead>
+            <tbody id="ind_players_tbody"></tbody>
+          </table>
+        </div>
+        <div class="fee-box" id="ind_fee_summary">
+          一般・大学生：0人 × 1,500円 ＝ 0円 ／ 小・中・高：0人 × 1,000円 ＝ 0円<br />
+          <strong>合計参加料：0円</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- 共通：申込日・申込責任者 -->
+    <div class="card">
+      <h2>申込日・申込責任者（全種目共通）</h2>
+      <div class="grid-2">
+        <div class="field">
+          <label>申込日（年・月・日）</label>
+          <div class="tel-row">
+            <input type="text" id="common_year" placeholder="2026" /> <span>年</span>
+            <input type="text" id="common_month" placeholder="12" /> <span>月</span>
+            <input type="text" id="common_day" placeholder="12" /> <span>日</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>申込責任者 氏名</label>
+          <input type="text" id="common_rep_name" placeholder="例：高知 太郎" />
+        </div>
+      </div>
+      <div class="field">
+        <label>申込責任者 住所</label>
+        <input type="text" id="common_rep_addr" placeholder="例：高知県吾川郡いの町..." />
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>電話番号（固定）</label>
+          <div class="tel-row">
+            <input type="text" id="common_tel1" maxlength="5" placeholder="088" />
+            <span>-</span>
+            <input type="text" id="common_tel2" maxlength="5" placeholder="893" />
+            <span>-</span>
+            <input type="text" id="common_tel3" maxlength="5" placeholder="0000" />
+          </div>
+        </div>
+        <div class="field">
+          <label>携帯電話</label>
+          <div class="tel-row">
+            <input type="text" id="common_mob1" maxlength="5" placeholder="090" />
+            <span>-</span>
+            <input type="text" id="common_mob2" maxlength="5" placeholder="0000" />
+            <span>-</span>
+            <input type="text" id="common_mob3" maxlength="5" placeholder="0000" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="submit-area">
+      <button type="submit" class="primary-btn">📄 入力内容を端末に保存して日本語PDFを発行</button>
+    </div>
+  </form>
+
+  <div id="downloadArea">
+    <div>PDFの作成が完了しました。</div>
+    <a id="downloadLink" target="_blank" rel="noopener">PDFを開く・ダウンロードする</a>
+  </div>
+</div>
+
+<script>
+  const DEFAULT_PDF_PATH = './2026rigu.pdf';
+  const DEFAULT_FONT_PATH = './NotoSansJP-Regular.ttf';
+  const STORAGE_PREFIX = 'kochi_tt_league_standalone_v1_';
+  let currentTab = 'team';
+
+  function showMessage(type, text) {
+    const box = document.getElementById('msgBox');
+    box.className = type;
+    box.textContent = text;
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const teamCont = document.getElementById('team_players_container');
+    for (let i = 1; i <= 10; i++) {
+      teamCont.innerHTML += `
+        <div class="player-row">
+          <span class="player-label">選手 ${i}</span>
+          <input type="text" id="team_player_${i}" placeholder="選手${i} 氏名" />
+        </div>`;
+    }
+
+    const dblCont = document.getElementById('dbl_players_container');
+    for (let i = 1; i <= 6; i++) {
+      dblCont.innerHTML += `
+        <div class="player-row">
+          <span class="player-label">選手 ${i}</span>
+          <input type="text" id="dbl_player_${i}" placeholder="選手${i} 氏名" />
+        </div>`;
+    }
+
+    const indBody = document.getElementById('ind_players_tbody');
+    for (let i = 1; i <= 30; i++) {
+      indBody.innerHTML += `
+        <tr>
+          <td>${i}</td>
+          <td><input type="text" id="ind_name_${i}" placeholder="氏名" /></td>
+          <td>
+            <select id="ind_gender_${i}">
+              <option value=""></option>
+              <option value="1">1:男</option>
+              <option value="2">2:女</option>
+            </select>
+          </td>
+          <td>
+            <select id="ind_cat_${i}" onchange="calcIndividualFee()">
+              <option value=""></option>
+              <option value="1">1:小学</option>
+              <option value="2">2:中学</option>
+              <option value="3">3:高校</option>
+              <option value="4">4:大学</option>
+              <option value="5">5:一般</option>
+            </select>
+          </td>
+          <td>
+            <select id="ind_div_${i}">
+              <option value=""></option>
+              <option value="1">1部</option>
+              <option value="2">2部</option>
+              <option value="3">3部</option>
+              <option value="4">4部</option>
+            </select>
+          </td>
+        </tr>`;
+    }
+
+    const today = new Date();
+    document.getElementById('common_year').value = today.getFullYear();
+    document.getElementById('common_month').value = today.getMonth() + 1;
+    document.getElementById('common_day').value = today.getDate();
+
+    updateStorageStatus();
+  });
+
+  function switchTab(type) {
+    currentTab = type;
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.type === type);
+    });
+    document.querySelectorAll('.form-section').forEach(sec => sec.classList.add('hidden'));
+    document.getElementById('form-' + type).classList.remove('hidden');
+    updateStorageStatus();
+  }
+
+  function calcIndividualFee() {
+    let adultCount = 0;
+    let youthCount = 0;
+    for (let i = 1; i <= 30; i++) {
+      const cat = document.getElementById(`ind_cat_${i}`).value;
+      if (cat === '4' || cat === '5') adultCount++;
+      else if (cat === '1' || cat === '2' || cat === '3') youthCount++;
+    }
+    const adultFee = adultCount * 1500;
+    const youthFee = youthCount * 1000;
+    const total = adultFee + youthFee;
+    document.getElementById('ind_fee_summary').innerHTML = `
+      一般・大学生：${adultCount}人 × 1,500円 ＝ ${adultFee.toLocaleString()}円 ／
+      小・中・高：${youthCount}人 × 1,000円 ＝ ${youthFee.toLocaleString()}円<br />
+      <strong>合計参加料：${total.toLocaleString()}円</strong>
+    `;
+    return { adultCount, youthCount, adultFee, youthFee, total };
+  }
+
+  function collectFormData() {
+    const data = {};
+    document.querySelectorAll('#appForm input, #appForm select').forEach(el => {
+      if (el.id) data[el.id] = el.value;
+    });
+    return data;
+  }
+
+  function saveToLocal(showAlert = false) {
+    try {
+      const payload = {
+        savedAt: new Date().toLocaleString('ja-JP'),
+        data: collectFormData()
+      };
+      localStorage.setItem(STORAGE_PREFIX + currentTab, JSON.stringify(payload));
+      localStorage.setItem(STORAGE_PREFIX + 'common', JSON.stringify(payload.data));
+      updateStorageStatus();
+      if (showAlert) showMessage('success', 'お使いの端末のブラウザ内にデータを保存しました。');
+    } catch (e) {
+      showMessage('error', '端末の保存機能（localStorage）が利用できません。');
+    }
+  }
+
+  function loadFromLocal() {
+    const raw = localStorage.getItem(STORAGE_PREFIX + currentTab);
+    const commonRaw = localStorage.getItem(STORAGE_PREFIX + 'common');
+    if (!raw && !commonRaw) {
+      showMessage('error', 'この端末に保存された前回データが見つかりませんでした。');
+      return;
+    }
+    const parsed = raw ? JSON.parse(raw).data : JSON.parse(commonRaw);
+    Object.keys(parsed).forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = parsed[id];
+    });
+    calcIndividualFee();
+    showMessage('success', '前回の入力データを呼び出しました。');
+  }
+
+  function clearLocal() {
+    localStorage.removeItem(STORAGE_PREFIX + currentTab);
+    document.getElementById('appForm').reset();
+    calcIndividualFee();
+    updateStorageStatus();
+    showMessage('info', '入力内容と端末保存データを消去しました。');
+  }
+
+  function updateStorageStatus() {
+    const raw = localStorage.getItem(STORAGE_PREFIX + currentTab);
+    const statusEl = document.getElementById('storageStatus');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      statusEl.textContent = `端末内保存あり（最終保存：${parsed.savedAt}）`;
+    } else {
+      statusEl.textContent = '端末内保存：未保存（PDF発行時に自動保存されます）';
+    }
+  }
+
+  async function loadAsset(fileInputId, defaultPath, label) {
+    const input = document.getElementById(fileInputId);
+    if (input && input.files && input.files[0]) {
+      return await input.files[0].arrayBuffer();
+    }
+    const res = await fetch(defaultPath);
+    if (!res.ok) {
+      throw new Error(`${label}（${defaultPath}）を読み込めませんでした。上のファイル選択から選んでください。`);
+    }
+    return await res.arrayBuffer();
+  }
+
+const COORDS = {
+    team: {
+      pageIndex: 0,
+      fields: {
+        // 1行上へ移動
+        team_period:     { x: 145, y: 680, size: 11 },
+        team_gender:     { x: 465, y: 680, size: 11 },
+        // 1行上へ移動
+        team_name:       { x: 145, y: 652, size: 11 },
+        team_prev_div:   { x: 465, y: 652, size: 11 },
+        // 監督以下を1行下へ移動（監督: 571、選手1〜10: 544 から 27.1pt 刻み）
+        team_director:   { x: 245, y: 571, size: 11 },
+        playersStart:    { x: 245, y: 544, stepY: 27.1, count: 10, prefix: 'team_player_', size: 11 },
+        // 日付を少し下へ調整
+        common_year:     { x: 108, y: 256, size: 10 },
+        common_month:    { x: 170, y: 256, size: 10 },
+        common_day:      { x: 226, y: 256, size: 10 },
+        // 申込責任者欄（住所は文字数に応じて自動縮小）
+        common_rep_addr: { x: 356, y: 158, size: 9.5 },
+        common_rep_name: { x: 365, y: 132, size: 10.5 },
+        common_tel1:     { x: 365, y: 106, size: 10 },
+        common_tel2:     { x: 422, y: 106, size: 10 },
+        common_tel3:     { x: 482, y: 106, size: 10 },
+        common_mob1:     { x: 365, y: 80,  size: 10 },
+        common_mob2:     { x: 422, y: 80,  size: 10 },
+        common_mob3:     { x: 482, y: 80,  size: 10 }
+      }
+    },
+    doubles: {
+      pageIndex: 1,
+      fields: {
+        dbl_name:        { x: 145, y: 652, size: 11 },
+        dbl_director:    { x: 245, y: 571, size: 11 },
+        dbl_captain:     { x: 245, y: 544, size: 11 },
+        playersStart:    { x: 245, y: 517, stepY: 27.1, count: 6, prefix: 'dbl_player_', size: 11 },
+        common_year:     { x: 108, y: 280, size: 10 },
+        common_month:    { x: 170, y: 280, size: 10 },
+        common_day:      { x: 226, y: 280, size: 10 },
+        common_rep_addr: { x: 356, y: 185, size: 9.5 },
+        common_rep_name: { x: 365, y: 158, size: 10.5 },
+        common_tel1:     { x: 365, y: 132, size: 10 },
+        common_tel2:     { x: 422, y: 132, size: 10 },
+        common_tel3:     { x: 482, y: 132, size: 10 },
+        common_mob1:     { x: 365, y: 106, size: 10 },
+        common_mob2:     { x: 422, y: 106, size: 10 },
+        common_mob3:     { x: 482, y: 106, size: 10 }
+      }
+    },
+    individual: {
+      pageIndex: 2,
+      fields: {
+        ind_org:         { x: 135, y: 710, size: 11 },
+        common_year:     { x: 362, y: 355, size: 10 },
+        common_month:    { x: 422, y: 355, size: 10 },
+        common_day:      { x: 475, y: 355, size: 10 },
+        common_rep_addr: { x: 356, y: 234, size: 9 },
+        common_rep_name: { x: 380, y: 192, size: 10 },
+        common_tel1:     { x: 380, y: 150, size: 9.5 },
+        common_tel2:     { x: 440, y: 150, size: 9.5 },
+        common_tel3:     { x: 500, y: 150, size: 9.5 },
+        common_mob1:     { x: 380, y: 108, size: 9.5 },
+        common_mob2:     { x: 440, y: 108, size: 9.5 },
+        common_mob3:     { x: 500, y: 108, size: 9.5 }
+      }
+    }
+  };
+
+  async function generatePDF() {
+    saveToLocal(false);
+    showMessage('info', '日本語PDFを作成しています...');
+
+    try {
+      const [pdfBytes, fontBytes] = await Promise.all([
+        loadAsset('pdfFileInput', DEFAULT_PDF_PATH, '様式PDF'),
+        loadAsset('fontFileInput', DEFAULT_FONT_PATH, '日本語フォント')
+      ]);
+
+      const srcDoc = await PDFLib.PDFDocument.load(pdfBytes);
+      const outDoc = await PDFLib.PDFDocument.create();
+      outDoc.registerFontkit(fontkit);
+      const customFont = await outDoc.embedFont(fontBytes);
+
+      const cfg = COORDS[currentTab];
+      const [page] = await outDoc.copyPages(srcDoc, [cfg.pageIndex]);
+      outDoc.addPage(page);
+
+      const draw = (text, x, y, size = 10.5) => {
+        if (!text && text !== 0) return;
+        page.drawText(String(text), {
+          x,
+          y,
+          size,
+          font: customFont,
+          color: PDFLib.rgb(0, 0, 0)
+        });
+      };
+
+        Object.entries(cfg.fields).forEach(([key, pos]) => {
+        if (key === 'playersStart') {
+          for (let i = 1; i <= pos.count; i++) {
+            const val = document.getElementById(pos.prefix + i)?.value || '';
+            draw(val, pos.x, pos.y - (i - 1) * pos.stepY, pos.size);
+          }
+        } else if (key === 'common_rep_addr') {
+          const val = String(document.getElementById(key)?.value || '');
+          let addrSize = pos.size;
+          if (val.length > 26) addrSize = 7.0;
+          else if (val.length > 20) addrSize = 8.0;
+          else if (val.length > 15) addrSize = 8.8;
+          draw(val, pos.x, pos.y, addrSize);
+        } else {
+          const val = document.getElementById(key)?.value || '';
+          draw(val, pos.x, pos.y, pos.size);
+        }
+      });
+
+      if (currentTab === 'individual') {
+        const startY = 656;
+        const stepY = 21;
+        for (let i = 1; i <= 30; i++) {
+          const y = startY - (i - 1) * stepY;
+          draw(document.getElementById(`ind_name_${i}`).value,   78,  y, 9.5);
+          draw(document.getElementById(`ind_gender_${i}`).value, 182, y, 9.5);
+          draw(document.getElementById(`ind_cat_${i}`).value,    214, y, 9.5);
+          draw(document.getElementById(`ind_div_${i}`).value,    248, y, 9.5);
+        }
+        const fee = calcIndividualFee();
+        draw(fee.adultCount,               385, 486, 10);
+        draw(fee.adultFee.toLocaleString(), 502, 486, 10);
+        draw(fee.youthCount,               385, 465, 10);
+        draw(fee.youthFee.toLocaleString(), 502, 465, 10);
+        draw(fee.total.toLocaleString(),    502, 444, 10);
+      }
+
+      const outBytes = await outDoc.save();
+      const blob = new Blob([outBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const labelMap = { team: '団体リーグ', doubles: 'ダブルス団体', individual: '個人リーグ' };
+      const fileName = `卓球大会申込書_${labelMap[currentTab]}.pdf`;
+
+      const dlArea = document.getElementById('downloadArea');
+      const dlLink = document.getElementById('downloadLink');
+      dlLink.href = url;
+      dlLink.download = fileName;
+      dlArea.style.display = 'block';
+
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+
+      showMessage('success', '日本語PDFの発行が完了しました。');
+    } catch (err) {
+      console.error(err);
+      showMessage('error', 'エラー：' + err.message);
+    }
+  }
+</script>
+</body>
+</html>
