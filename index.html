@@ -26,7 +26,7 @@
       padding: 16px;
       line-height: 1.5;
     }
-    .container { max-width: 820px; margin: 0 auto; }
+    .container { max-width: 840px; margin: 0 auto; }
     header {
       background: var(--card);
       border: 1px solid var(--border);
@@ -94,6 +94,48 @@
     }
     button.sub-btn:hover { background: #f0f3f6; }
     button.sub-btn.danger { color: var(--danger); border-color: #f5c6cb; }
+
+    .team-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #eef4fb;
+      border: 1px solid #b6d0ee;
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+    }
+    .team-subtabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .team-subtab-btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--primary);
+      background: #fff;
+      color: var(--primary-dark);
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .team-subtab-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+    .add-team-btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: none;
+      background: var(--primary-dark);
+      color: #fff;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .add-team-btn:disabled {
+      background: #9fb3c8;
+      cursor: not-allowed;
+    }
 
     .card {
       background: var(--card);
@@ -209,66 +251,22 @@
   </div>
 
   <form id="appForm" onsubmit="event.preventDefault(); generatePDF();">
-    <!-- 1. 団体リーグ -->
+    <!-- 1. 団体リーグ（最大5チーム） -->
     <div id="form-team" class="form-section">
-      <div class="card">
-        <h2>基本情報（団体リーグ）</h2>
-        <div class="grid-2">
-          <div class="field">
-            <label>開催期</label>
-            <input type="text" id="team_period" placeholder="例：令和8年度前期" />
-          </div>
-          <div class="field">
-            <label>性別</label>
-            <select id="team_gender">
-              <option value="">選択してください</option>
-              <option value="男子">男子</option>
-              <option value="女子">女子</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>チーム名</label>
-            <input type="text" id="team_name" placeholder="例：卓泉会A" />
-          </div>
-          <div class="field">
-            <label>前回リーグ（部）</label>
-            <input type="text" id="team_prev_div" placeholder="例：2" />
-          </div>
-        </div>
+      <div class="team-toolbar">
+        <div class="team-subtabs" id="team_subtabs"></div>
+        <button type="button" class="add-team-btn" id="team_add_btn" onclick="addTeamEntry('team')">＋ チームを追加（最大5チーム）</button>
       </div>
-
-      <div class="card">
-        <h2>監督・出場選手（最大10名）</h2>
-        <div class="player-row">
-          <span class="player-label">監督</span>
-          <input type="text" id="team_director" placeholder="監督氏名" />
-        </div>
-        <div id="team_players_container"></div>
-      </div>
+      <div id="team_panels_container"></div>
     </div>
 
-    <!-- 2. ダブルス団体 -->
+    <!-- 2. ダブルス団体（最大5チーム） -->
     <div id="form-doubles" class="form-section hidden">
-      <div class="card">
-        <h2>基本情報（ダブルス団体）</h2>
-        <div class="field">
-          <label>チーム名</label>
-          <input type="text" id="dbl_name" placeholder="例：卓泉会" />
-        </div>
+      <div class="team-toolbar">
+        <div class="team-subtabs" id="doubles_subtabs"></div>
+        <button type="button" class="add-team-btn" id="doubles_add_btn" onclick="addTeamEntry('doubles')">＋ チームを追加（最大5チーム）</button>
       </div>
-
-      <div class="card">
-        <h2>監督・主将・選手（最大6名）</h2>
-        <div class="player-row">
-          <span class="player-label">監督</span>
-          <input type="text" id="dbl_director" placeholder="監督氏名" />
-        </div>
-        <div class="player-row">
-          <span class="player-label">主将</span>
-          <input type="text" id="dbl_captain" placeholder="主将氏名" />
-        </div>
-        <div id="dbl_players_container"></div>
-      </div>
+      <div id="doubles_panels_container"></div>
     </div>
 
     <!-- 3. 個人リーグ -->
@@ -363,8 +361,14 @@
 <script>
   const PDF_PATH = './2026rigu.pdf';
   const FONT_PATH = './NotoSansJP-Regular.ttf';
-  const STORAGE_PREFIX = 'kochi_tt_league_standalone_v1_';
+  const STORAGE_PREFIX = 'kochi_tt_league_standalone_v2_';
+  const MAX_TEAMS = 5;
+
   let currentTab = 'team';
+  const teamState = {
+    team: { count: 1, active: 0 },
+    doubles: { count: 1, active: 0 }
+  };
 
   function showMessage(type, text) {
     const box = document.getElementById('msgBox');
@@ -372,24 +376,132 @@
     box.textContent = text;
   }
 
-  window.addEventListener('DOMContentLoaded', () => {
-    const teamCont = document.getElementById('team_players_container');
-    for (let i = 1; i <= 10; i++) {
-      teamCont.innerHTML += `
-        <div class="player-row">
-          <span class="player-label">選手 ${i}</span>
-          <input type="text" id="team_player_${i}" placeholder="選手${i} 氏名" />
+  function buildTeamPanelHtml(mode, idx) {
+    const pfx = `${mode}_t${idx}_`;
+    if (mode === 'team') {
+      let playersHtml = '';
+      for (let i = 1; i <= 10; i++) {
+        playersHtml += `
+          <div class="player-row">
+            <span class="player-label">選手 ${i}</span>
+            <input type="text" id="${pfx}player_${i}" placeholder="選手${i} 氏名" />
+          </div>`;
+      }
+      return `
+        <div id="${mode}_panel_${idx}" class="${idx === 0 ? '' : 'hidden'}">
+          <div class="card">
+            <h2>基本情報（団体リーグ・チーム${idx + 1}）</h2>
+            <div class="grid-2">
+              <div class="field">
+                <label>開催期</label>
+                <input type="text" id="${pfx}period" placeholder="例：令和8年度前期" />
+              </div>
+              <div class="field">
+                <label>性別</label>
+                <select id="${pfx}gender">
+                  <option value="">選択してください</option>
+                  <option value="男子">男子</option>
+                  <option value="女子">女子</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>チーム名</label>
+                <input type="text" id="${pfx}name" placeholder="例：卓泉会A" />
+              </div>
+              <div class="field">
+                <label>前回リーグ（部）</label>
+                <input type="text" id="${pfx}prev_div" placeholder="例：8" />
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <h2>監督・出場選手（最大10名／チーム${idx + 1}）</h2>
+            <div class="player-row">
+              <span class="player-label">監督</span>
+              <input type="text" id="${pfx}director" placeholder="監督氏名" />
+            </div>
+            ${playersHtml}
+          </div>
         </div>`;
+    } else {
+      let playersHtml = '';
+      for (let i = 1; i <= 6; i++) {
+        playersHtml += `
+          <div class="player-row">
+            <span class="player-label">選手 ${i}</span>
+            <input type="text" id="${pfx}player_${i}" placeholder="選手${i} 氏名" />
+          </div>`;
+      }
+      return `
+        <div id="${mode}_panel_${idx}" class="${idx === 0 ? '' : 'hidden'}">
+          <div class="card">
+            <h2>基本情報（ダブルス団体・チーム${idx + 1}）</h2>
+            <div class="field">
+              <label>チーム名</label>
+              <input type="text" id="${pfx}name" placeholder="例：卓泉会" />
+            </div>
+          </div>
+          <div class="card">
+            <h2>監督・主将・選手（最大6名／チーム${idx + 1}）</h2>
+            <div class="player-row">
+              <span class="player-label">監督</span>
+              <input type="text" id="${pfx}director" placeholder="監督氏名" />
+            </div>
+            <div class="player-row">
+              <span class="player-label">主将</span>
+              <input type="text" id="${pfx}captain" placeholder="主将氏名" />
+            </div>
+            ${playersHtml}
+          </div>
+        </div>`;
+    }
+  }
+
+  function renderTeamUI(mode) {
+    const st = teamState[mode];
+    const subtabsEl = document.getElementById(`${mode}_subtabs`);
+    const panelsEl = document.getElementById(`${mode}_panels_container`);
+    const addBtn = document.getElementById(`${mode}_add_btn`);
+
+    let tabsHtml = '';
+    for (let i = 0; i < st.count; i++) {
+      tabsHtml += `<button type="button" class="team-subtab-btn ${i === st.active ? 'active' : ''}" onclick="selectTeamSubtab('${mode}', ${i})">チーム${i + 1}</button>`;
+    }
+    subtabsEl.innerHTML = tabsHtml;
+
+    if (panelsEl.children.length < st.count) {
+      for (let i = panelsEl.children.length; i < st.count; i++) {
+        panelsEl.insertAdjacentHTML('beforeend', buildTeamPanelHtml(mode, i));
+      }
     }
 
-    const dblCont = document.getElementById('dbl_players_container');
-    for (let i = 1; i <= 6; i++) {
-      dblCont.innerHTML += `
-        <div class="player-row">
-          <span class="player-label">選手 ${i}</span>
-          <input type="text" id="dbl_player_${i}" placeholder="選手${i} 氏名" />
-        </div>`;
+    for (let i = 0; i < st.count; i++) {
+      const p = document.getElementById(`${mode}_panel_${i}`);
+      if (p) p.classList.toggle('hidden', i !== st.active);
     }
+
+    addBtn.disabled = st.count >= MAX_TEAMS;
+    addBtn.textContent = st.count >= MAX_TEAMS
+      ? `最大${MAX_TEAMS}チームまで追加済み`
+      : `＋ チームを追加（${st.count}/${MAX_TEAMS}）`;
+  }
+
+  function addTeamEntry(mode) {
+    const st = teamState[mode];
+    if (st.count >= MAX_TEAMS) return;
+    st.count += 1;
+    st.active = st.count - 1;
+    renderTeamUI(mode);
+  }
+
+  function selectTeamSubtab(mode, idx) {
+    teamState[mode].active = idx;
+    renderTeamUI(mode);
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    renderTeamUI('team');
+    renderTeamUI('doubles');
 
     const indBody = document.getElementById('ind_players_tbody');
     for (let i = 1; i <= 30; i++) {
@@ -475,6 +587,7 @@
     try {
       const payload = {
         savedAt: new Date().toLocaleString('ja-JP'),
+        teamState: JSON.parse(JSON.stringify(teamState)),
         data: collectFormData()
       };
       localStorage.setItem(STORAGE_PREFIX + currentTab, JSON.stringify(payload));
@@ -493,7 +606,16 @@
       showMessage('error', 'この端末に保存された前回データが見つかりませんでした。');
       return;
     }
-    const parsed = raw ? JSON.parse(raw).data : JSON.parse(commonRaw);
+    const savedObj = raw ? JSON.parse(raw) : null;
+    if (savedObj && savedObj.teamState) {
+      teamState.team.count = savedObj.teamState.team?.count || 1;
+      teamState.team.active = 0;
+      teamState.doubles.count = savedObj.teamState.doubles?.count || 1;
+      teamState.doubles.active = 0;
+      renderTeamUI('team');
+      renderTeamUI('doubles');
+    }
+    const parsed = savedObj ? savedObj.data : JSON.parse(commonRaw);
     Object.keys(parsed).forEach(id => {
       const el = document.getElementById(id);
       if (el) el.value = parsed[id];
@@ -504,6 +626,12 @@
 
   function clearLocal() {
     localStorage.removeItem(STORAGE_PREFIX + currentTab);
+    teamState.team = { count: 1, active: 0 };
+    teamState.doubles = { count: 1, active: 0 };
+    document.getElementById('team_panels_container').innerHTML = '';
+    document.getElementById('doubles_panels_container').innerHTML = '';
+    renderTeamUI('team');
+    renderTeamUI('doubles');
     document.getElementById('appForm').reset();
     calcIndividualFee();
     updateStorageStatus();
@@ -529,20 +657,52 @@
     return await res.arrayBuffer();
   }
 
+  // 住所を枠幅（maxWidth）に収まるよう自動で文字サイズを縮小し、最小サイズでも収まらなければ2行に折り返す
+  function drawAddressSmart(page, font, text, x, y, maxWidth = 172, baseSize = 9.5, minSize = 6.5) {
+    const str = String(text || '').trim();
+    if (!str) return;
+
+    let size = baseSize;
+    while (size > minSize && font.widthOfTextAtSize(str, size) > maxWidth) {
+      size = Math.max(minSize, +(size - 0.5).toFixed(1));
+    }
+
+    if (font.widthOfTextAtSize(str, size) <= maxWidth) {
+      page.drawText(str, { x, y, size, font, color: PDFLib.rgb(0, 0, 0) });
+      return;
+    }
+
+    // 最小サイズでもはみ出す場合は2行に折り返し
+    let splitIdx = Math.floor(str.length / 2);
+    for (let i = 1; i <= str.length - 1; i++) {
+      const line1 = str.slice(0, i);
+      const line2 = str.slice(i);
+      if (font.widthOfTextAtSize(line1, minSize) <= maxWidth && font.widthOfTextAtSize(line2, minSize) <= maxWidth) {
+        splitIdx = i;
+        break;
+      }
+    }
+    const line1 = str.slice(0, splitIdx);
+    const line2 = str.slice(splitIdx);
+    const lineGap = minSize + 2.2;
+    page.drawText(line1, { x, y: y + lineGap / 2, size: minSize, font, color: PDFLib.rgb(0, 0, 0) });
+    page.drawText(line2, { x, y: y - lineGap / 2, size: minSize, font, color: PDFLib.rgb(0, 0, 0) });
+  }
+
   const COORDS = {
     team: {
       pageIndex: 0,
       fields: {
-        team_period:     { x: 145, y: 680, size: 11 },
-        team_gender:     { x: 465, y: 680, size: 11 },
-        team_name:       { x: 145, y: 652, size: 11 },
-        team_prev_div:   { x: 465, y: 652, size: 11 },
-        team_director:   { x: 245, y: 571, size: 11 },
-        playersStart:    { x: 245, y: 544, stepY: 27.1, count: 10, prefix: 'team_player_', size: 11 },
-        common_year:     { x: 108, y: 256, size: 10 },
-        common_month:    { x: 170, y: 256, size: 10 },
-        common_day:      { x: 226, y: 256, size: 10 },
-        common_rep_addr: { x: 356, y: 158, size: 9.5 },
+        period:          { x: 145, y: 680, size: 11 },
+        gender:          { x: 465, y: 680, size: 11 },
+        name:            { x: 145, y: 652, size: 11 },
+        prev_div:        { x: 465, y: 656, size: 11 }, // 「8」を少し上へ調整
+        director:        { x: 245, y: 571, size: 11 },
+        playersStart:    { x: 245, y: 544, stepY: 27.1, count: 10, prefix: 'player_', size: 11 },
+        common_year:     { x: 108, y: 260, size: 10 }, // 日付を少し上へ調整
+        common_month:    { x: 170, y: 260, size: 10 },
+        common_day:      { x: 226, y: 260, size: 10 },
+        common_rep_addr: { x: 356, y: 158, size: 9.5, maxWidth: 172 },
         common_rep_name: { x: 365, y: 132, size: 10.5 },
         common_tel1:     { x: 365, y: 106, size: 10 },
         common_tel2:     { x: 422, y: 106, size: 10 },
@@ -555,14 +715,14 @@
     doubles: {
       pageIndex: 1,
       fields: {
-        dbl_name:        { x: 145, y: 652, size: 11 },
-        dbl_director:    { x: 245, y: 571, size: 11 },
-        dbl_captain:     { x: 245, y: 544, size: 11 },
-        playersStart:    { x: 245, y: 517, stepY: 27.1, count: 6, prefix: 'dbl_player_', size: 11 },
-        common_year:     { x: 108, y: 280, size: 10 },
-        common_month:    { x: 170, y: 280, size: 10 },
-        common_day:      { x: 226, y: 280, size: 10 },
-        common_rep_addr: { x: 356, y: 185, size: 9.5 },
+        name:            { x: 145, y: 652, size: 11 },
+        director:        { x: 245, y: 571, size: 11 },
+        captain:         { x: 245, y: 544, size: 11 },
+        playersStart:    { x: 245, y: 517, stepY: 27.1, count: 6, prefix: 'player_', size: 11 },
+        common_year:     { x: 108, y: 284, size: 10 },
+        common_month:    { x: 170, y: 284, size: 10 },
+        common_day:      { x: 226, y: 284, size: 10 },
+        common_rep_addr: { x: 356, y: 185, size: 9.5, maxWidth: 172 },
         common_rep_name: { x: 365, y: 158, size: 10.5 },
         common_tel1:     { x: 365, y: 132, size: 10 },
         common_tel2:     { x: 422, y: 132, size: 10 },
@@ -576,10 +736,10 @@
       pageIndex: 2,
       fields: {
         ind_org:         { x: 135, y: 710, size: 11 },
-        common_year:     { x: 362, y: 355, size: 10 },
-        common_month:    { x: 422, y: 355, size: 10 },
-        common_day:      { x: 475, y: 355, size: 10 },
-        common_rep_addr: { x: 356, y: 234, size: 9 },
+        common_year:     { x: 362, y: 359, size: 10 },
+        common_month:    { x: 422, y: 359, size: 10 },
+        common_day:      { x: 475, y: 359, size: 10 },
+        common_rep_addr: { x: 356, y: 234, size: 9, maxWidth: 172 },
         common_rep_name: { x: 380, y: 192, size: 10 },
         common_tel1:     { x: 380, y: 150, size: 9.5 },
         common_tel2:     { x: 440, y: 150, size: 9.5 },
@@ -590,6 +750,23 @@
       }
     }
   };
+
+  function drawCommonFields(page, font, cfg) {
+    const draw = (text, x, y, size = 10.5) => {
+      if (!text && text !== 0) return;
+      page.drawText(String(text), { x, y, size, font, color: PDFLib.rgb(0, 0, 0) });
+    };
+
+    Object.entries(cfg.fields).forEach(([key, pos]) => {
+      if (!key.startsWith('common_')) return;
+      const val = document.getElementById(key)?.value || '';
+      if (key === 'common_rep_addr') {
+        drawAddressSmart(page, font, val, pos.x, pos.y, pos.maxWidth || 172, pos.size, 6.5);
+      } else {
+        draw(val, pos.x, pos.y, pos.size);
+      }
+    });
+  }
 
   async function generatePDF() {
     saveToLocal(false);
@@ -607,40 +784,47 @@
       const customFont = await outDoc.embedFont(fontBytes);
 
       const cfg = COORDS[currentTab];
-      const [page] = await outDoc.copyPages(srcDoc, [cfg.pageIndex]);
-      outDoc.addPage(page);
 
-      const draw = (text, x, y, size = 10.5) => {
-        if (!text && text !== 0) return;
-        page.drawText(String(text), {
-          x,
-          y,
-          size,
-          font: customFont,
-          color: PDFLib.rgb(0, 0, 0)
-        });
-      };
+      if (currentTab === 'team' || currentTab === 'doubles') {
+        const count = teamState[currentTab].count;
+        for (let tIdx = 0; tIdx < count; tIdx++) {
+          const [page] = await outDoc.copyPages(srcDoc, [cfg.pageIndex]);
+          outDoc.addPage(page);
 
-      Object.entries(cfg.fields).forEach(([key, pos]) => {
-        if (key === 'playersStart') {
-          for (let i = 1; i <= pos.count; i++) {
-            const val = document.getElementById(pos.prefix + i)?.value || '';
-            draw(val, pos.x, pos.y - (i - 1) * pos.stepY, pos.size);
-          }
-        } else if (key === 'common_rep_addr') {
-          const val = String(document.getElementById(key)?.value || '');
-          let addrSize = pos.size;
-          if (val.length > 26) addrSize = 7.0;
-          else if (val.length > 20) addrSize = 8.0;
-          else if (val.length > 15) addrSize = 8.8;
-          draw(val, pos.x, pos.y, addrSize);
-        } else {
-          const val = document.getElementById(key)?.value || '';
-          draw(val, pos.x, pos.y, pos.size);
+          const draw = (text, x, y, size = 10.5) => {
+            if (!text && text !== 0) return;
+            page.drawText(String(text), { x, y, size, font: customFont, color: PDFLib.rgb(0, 0, 0) });
+          };
+
+          const pfx = `${currentTab}_t${tIdx}_`;
+          Object.entries(cfg.fields).forEach(([key, pos]) => {
+            if (key.startsWith('common_')) return;
+            if (key === 'playersStart') {
+              for (let i = 1; i <= pos.count; i++) {
+                const val = document.getElementById(`${pfx}${pos.prefix}${i}`)?.value || '';
+                draw(val, pos.x, pos.y - (i - 1) * pos.stepY, pos.size);
+              }
+            } else {
+              const val = document.getElementById(`${pfx}${key}`)?.value || '';
+              draw(val, pos.x, pos.y, pos.size);
+            }
+          });
+
+          drawCommonFields(page, customFont, cfg);
         }
-      });
+      } else {
+        const [page] = await outDoc.copyPages(srcDoc, [cfg.pageIndex]);
+        outDoc.addPage(page);
 
-      if (currentTab === 'individual') {
+        const draw = (text, x, y, size = 10.5) => {
+          if (!text && text !== 0) return;
+          page.drawText(String(text), { x, y, size, font: customFont, color: PDFLib.rgb(0, 0, 0) });
+        };
+
+        const orgVal = document.getElementById('ind_org')?.value || '';
+        draw(orgVal, cfg.fields.ind_org.x, cfg.fields.ind_org.y, cfg.fields.ind_org.size);
+        drawCommonFields(page, customFont, cfg);
+
         const startY = 656;
         const stepY = 21;
         for (let i = 1; i <= 30; i++) {
@@ -651,11 +835,11 @@
           draw(document.getElementById(`ind_div_${i}`).value,    248, y, 9.5);
         }
         const fee = calcIndividualFee();
-        draw(fee.adultCount,               385, 486, 10);
+        draw(fee.adultCount,                385, 486, 10);
         draw(fee.adultFee.toLocaleString(), 502, 486, 10);
-        draw(fee.youthCount,               385, 465, 10);
+        draw(fee.youthCount,                385, 465, 10);
         draw(fee.youthFee.toLocaleString(), 502, 465, 10);
-        draw(fee.total.toLocaleString(),    502, 444, 10);
+        draw(fee.total.toLocaleString(),     502, 444, 10);
       }
 
       const outBytes = await outDoc.save();
