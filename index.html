@@ -370,7 +370,7 @@
 <script>
   const PDF_PATH = './2026rigu.pdf';
   const FONT_PATH = './NotoSansJP-Regular.ttf';
-  const STORAGE_PREFIX = 'kochi_tt_league_standalone_v7_';
+  const STORAGE_PREFIX = 'kochi_tt_league_standalone_v8_';
   const MAX_TEAMS = 5;
 
   let currentTab = 'team';
@@ -666,13 +666,20 @@
     return await res.arrayBuffer();
   }
 
-  function drawFittedText(page, font, text, x, y, maxWidth, baseSize = 9.0, minSize = 6.2) {
+  function drawIndividualName(page, font, text, x, y, maxWidth = 100, baseSize = 9.0, minSize = 5.2) {
     const str = String(text ?? '').trim();
     if (!str) return;
+
+    const charLen = [...str].length;
     let size = baseSize;
-    while (size > minSize && font.widthOfTextAtSize(str, size) > maxWidth) {
-      size = Math.max(minSize, +(size - 0.3).toFixed(1));
+    if (charLen >= 10) {
+      size = Math.max(minSize, +(baseSize - (charLen - 9) * 0.45).toFixed(1));
     }
+
+    while (size > minSize && font.widthOfTextAtSize(str, size) > maxWidth) {
+      size = Math.max(minSize, +(size - 0.25).toFixed(1));
+    }
+
     page.drawText(str, { x, y, size, font, color: PDFLib.rgb(0, 0, 0) });
   }
 
@@ -859,7 +866,7 @@
         const stepY = 18.72;
         for (let i = 1; i <= 30; i++) {
           const y = startY - (i - 1) * stepY;
-          drawFittedText(page, customFont, document.getElementById(`ind_name_${i}`).value, 77.0, y, 105, 9.0, 6.2);
+          drawIndividualName(page, customFont, document.getElementById(`ind_name_${i}`).value, 77.0, y, 100, 9.0, 5.2);
           draw(document.getElementById(`ind_gender_${i}`).value, 186.5, y, 9.0);
           draw(document.getElementById(`ind_cat_${i}`).value,    220.5, y, 9.0);
           draw(document.getElementById(`ind_div_${i}`).value,    254.5, y, 9.0);
