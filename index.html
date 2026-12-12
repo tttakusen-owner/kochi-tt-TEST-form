@@ -370,7 +370,7 @@
 <script>
   const PDF_PATH = './2026rigu.pdf';
   const FONT_PATH = './NotoSansJP-Regular.ttf';
-  const STORAGE_PREFIX = 'kochi_tt_league_standalone_v6_';
+  const STORAGE_PREFIX = 'kochi_tt_league_standalone_v7_';
   const MAX_TEAMS = 5;
 
   let currentTab = 'team';
@@ -666,7 +666,17 @@
     return await res.arrayBuffer();
   }
 
-  function drawAddressSmart(page, font, text, x, y, maxWidth = 170, baseSize = 9.5, minSize = 6.5) {
+  function drawFittedText(page, font, text, x, y, maxWidth, baseSize = 9.0, minSize = 6.2) {
+    const str = String(text ?? '').trim();
+    if (!str) return;
+    let size = baseSize;
+    while (size > minSize && font.widthOfTextAtSize(str, size) > maxWidth) {
+      size = Math.max(minSize, +(size - 0.3).toFixed(1));
+    }
+    page.drawText(str, { x, y, size, font, color: PDFLib.rgb(0, 0, 0) });
+  }
+
+  function drawAddressSmart(page, font, text, x, y, maxWidth = 165, baseSize = 9.0, minSize = 6.5, singleLineY = null) {
     const str = String(text || '').trim();
     if (!str) return;
 
@@ -676,7 +686,8 @@
     }
 
     if (font.widthOfTextAtSize(str, size) <= maxWidth) {
-      page.drawText(str, { x, y, size, font, color: PDFLib.rgb(0, 0, 0) });
+      const drawY = singleLineY !== null ? singleLineY : y;
+      page.drawText(str, { x, y: drawY, size, font, color: PDFLib.rgb(0, 0, 0) });
       return;
     }
 
@@ -691,9 +702,11 @@
     }
     const line1 = str.slice(0, splitIdx);
     const line2 = str.slice(splitIdx);
-    const lineGap = minSize + 2.0;
-    page.drawText(line1, { x, y: y + lineGap / 2, size: minSize, font, color: PDFLib.rgb(0, 0, 0) });
-    page.drawText(line2, { x, y: y - lineGap / 2, size: minSize, font, color: PDFLib.rgb(0, 0, 0) });
+    const lineGap = minSize + 1.8;
+    const topY = y + lineGap * 0.45;
+    const botY = Math.max(topY - lineGap, y - lineGap * 0.65);
+    page.drawText(line1, { x, y: topY, size: minSize, font, color: PDFLib.rgb(0, 0, 0) });
+    page.drawText(line2, { x, y: botY, size: minSize, font, color: PDFLib.rgb(0, 0, 0) });
   }
 
   const COORDS = {
@@ -722,14 +735,14 @@
     doubles: {
       pageIndex: 1,
       fields: {
-        name:            { x: 145, y: 676, size: 11 },
+        name:            { x: 145, y: 680.2, size: 11 },
         director:        { x: 245, y: 577.5, size: 11 },
         captain:         { x: 245, y: 544.8, size: 11 },
         playersStart:    { x: 245, y: 512.2, stepY: 32.65, count: 6, prefix: 'player_', size: 11 },
-        common_year:     { x: 106, y: 304.0, size: 10 },
-        common_month:    { x: 168, y: 304.0, size: 10 },
-        common_day:      { x: 226, y: 304.0, size: 10 },
-        common_rep_addr: { x: 355, y: 188.6, size: 9.5, maxWidth: 170 },
+        common_year:     { x: 106, y: 303.8, size: 10 },
+        common_month:    { x: 168, y: 303.8, size: 10 },
+        common_day:      { x: 226, y: 303.8, size: 10 },
+        common_rep_addr: { x: 355, y: 188.6, size: 9.5, maxWidth: 170, singleLineY: 188.6 },
         common_rep_name: { x: 365, y: 159.8, size: 10.5 },
         common_tel1:     { x: 365, y: 131.0, size: 10 },
         common_tel2:     { x: 422, y: 131.0, size: 10 },
@@ -742,18 +755,18 @@
     individual: {
       pageIndex: 2,
       fields: {
-        ind_org:         { x: 135, y: 711.5, size: 11 },
-        common_year:     { x: 346, y: 345.0, size: 9.5 },
-        common_month:    { x: 405, y: 345.0, size: 9.5 },
-        common_day:      { x: 460, y: 345.0, size: 9.5 },
-        common_rep_addr: { x: 352, y: 193.0, size: 9.0, maxWidth: 160 },
-        common_rep_name: { x: 365, y: 186.5, size: 10.0 },
-        common_tel1:     { x: 365, y: 148.0, size: 9.5 },
-        common_tel2:     { x: 422, y: 148.0, size: 9.5 },
-        common_tel3:     { x: 480, y: 148.0, size: 9.5 },
-        common_mob1:     { x: 365, y: 111.0, size: 9.5 },
-        common_mob2:     { x: 422, y: 111.0, size: 9.5 },
-        common_mob3:     { x: 480, y: 111.0, size: 9.5 }
+        ind_org:         { x: 135, y: 714.8, size: 11 },
+        common_year:     { x: 346, y: 344.9, size: 9.5 },
+        common_month:    { x: 405, y: 344.9, size: 9.5 },
+        common_day:      { x: 460, y: 344.9, size: 9.5 },
+        common_rep_addr: { x: 352, y: 223.7, size: 8.8, maxWidth: 162, singleLineY: 223.7 },
+        common_rep_name: { x: 365, y: 186.3, size: 10.0 },
+        common_tel1:     { x: 352, y: 148.8, size: 9.5 },
+        common_tel2:     { x: 412, y: 148.8, size: 9.5 },
+        common_tel3:     { x: 470, y: 148.8, size: 9.5 },
+        common_mob1:     { x: 365, y: 111.4, size: 9.5 },
+        common_mob2:     { x: 422, y: 111.4, size: 9.5 },
+        common_mob3:     { x: 480, y: 111.4, size: 9.5 }
       }
     }
   };
@@ -768,7 +781,17 @@
       if (!key.startsWith('common_')) return;
       const val = document.getElementById(key)?.value || '';
       if (key === 'common_rep_addr') {
-        drawAddressSmart(page, font, val, pos.x, pos.y, pos.maxWidth || 170, pos.size, 6.5);
+        drawAddressSmart(
+          page,
+          font,
+          val,
+          pos.x,
+          pos.y,
+          pos.maxWidth || 170,
+          pos.size,
+          6.5,
+          pos.singleLineY ?? null
+        );
       } else {
         draw(val, pos.x, pos.y, pos.size);
       }
@@ -836,17 +859,23 @@
         const stepY = 18.72;
         for (let i = 1; i <= 30; i++) {
           const y = startY - (i - 1) * stepY;
-          draw(document.getElementById(`ind_name_${i}`).value,   77.0,  y, 9.0);
+          drawFittedText(page, customFont, document.getElementById(`ind_name_${i}`).value, 77.0, y, 105, 9.0, 6.2);
           draw(document.getElementById(`ind_gender_${i}`).value, 186.5, y, 9.0);
           draw(document.getElementById(`ind_cat_${i}`).value,    220.5, y, 9.0);
           draw(document.getElementById(`ind_div_${i}`).value,    254.5, y, 9.0);
         }
         const fee = calcIndividualFee();
-        draw(fee.adultCount,                365, 458.5, 9.5);
-        draw(fee.adultFee.toLocaleString(), 485, 458.5, 9.5);
-        draw(fee.youthCount,                365, 439.0, 9.5);
-        draw(fee.youthFee.toLocaleString(), 485, 439.0, 9.5);
-        draw(fee.total.toLocaleString(),     485, 420.0, 9.5);
+        if (fee.adultCount > 0) {
+          draw(fee.adultCount,                365, 459.2, 9.5);
+          draw(fee.adultFee.toLocaleString(), 485, 459.2, 9.5);
+        }
+        if (fee.youthCount > 0) {
+          draw(fee.youthCount,                365, 439.5, 9.5);
+          draw(fee.youthFee.toLocaleString(), 485, 439.5, 9.5);
+        }
+        if (fee.total > 0) {
+          draw(fee.total.toLocaleString(),     485, 420.3, 9.5);
+        }
       }
 
       const outBytes = await outDoc.save();
