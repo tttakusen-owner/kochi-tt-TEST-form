@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>卓球大会 申込書 PDF作成ツール</title>
+  <title>卓球大会 申込書 PDF作成ツール（テスト版）</title>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script src="https://unpkg.com/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
   <style>
@@ -27,6 +27,17 @@
       line-height: 1.5;
     }
     .container { max-width: 840px; margin: 0 auto; }
+    .disclaimer-top {
+      background: #fff8e1;
+      border: 2px solid #f59e0b;
+      color: #7c2d12;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      line-height: 1.55;
+    }
     header {
       background: var(--card);
       border: 1px solid var(--border);
@@ -224,6 +235,10 @@
 </head>
 <body>
 <div class="container">
+  <div class="disclaimer-top">
+    ⚠️ これは高知県卓球協会の公式ではなく、あくまでテスト版です。なにかトラブルがおきましても保証できません。自己責任でお願いします。
+  </div>
+
   <header>
     <h1>卓球大会 申込書 PDF作成ツール</h1>
     <p class="privacy-note">
@@ -233,14 +248,12 @@
 
   <div id="msgBox"></div>
 
-  <!-- 種目切り替えタブ -->
   <div class="tabs">
     <button type="button" class="tab-btn active" data-type="team" onclick="switchTab('team')">① 団体リーグ</button>
     <button type="button" class="tab-btn" data-type="doubles" onclick="switchTab('doubles')">② ダブルス団体</button>
     <button type="button" class="tab-btn" data-type="individual" onclick="switchTab('individual')">③ 個人リーグ</button>
   </div>
 
-  <!-- 端末保存コントロール -->
   <div class="storage-bar">
     <span class="storage-info" id="storageStatus">端末内保存：未保存</span>
     <div class="btn-group">
@@ -251,7 +264,6 @@
   </div>
 
   <form id="appForm" onsubmit="event.preventDefault(); generatePDF();">
-    <!-- 1. 団体リーグ（最大5チーム） -->
     <div id="form-team" class="form-section">
       <div class="team-toolbar">
         <div class="team-subtabs" id="team_subtabs"></div>
@@ -260,7 +272,6 @@
       <div id="team_panels_container"></div>
     </div>
 
-    <!-- 2. ダブルス団体（最大5チーム） -->
     <div id="form-doubles" class="form-section hidden">
       <div class="team-toolbar">
         <div class="team-subtabs" id="doubles_subtabs"></div>
@@ -269,7 +280,6 @@
       <div id="doubles_panels_container"></div>
     </div>
 
-    <!-- 3. 個人リーグ -->
     <div id="form-individual" class="form-section hidden">
       <div class="card">
         <h2>基本情報（総合個人リーグ）</h2>
@@ -302,7 +312,6 @@
       </div>
     </div>
 
-    <!-- 共通：申込日・申込責任者 -->
     <div class="card">
       <h2>申込日・申込責任者（全種目共通）</h2>
       <div class="grid-2">
@@ -361,7 +370,7 @@
 <script>
   const PDF_PATH = './2026rigu.pdf';
   const FONT_PATH = './NotoSansJP-Regular.ttf';
-  const STORAGE_PREFIX = 'kochi_tt_league_standalone_v2_';
+  const STORAGE_PREFIX = 'kochi_tt_league_standalone_v6_';
   const MAX_TEAMS = 5;
 
   let currentTab = 'team';
@@ -657,8 +666,7 @@
     return await res.arrayBuffer();
   }
 
-  // 住所を枠幅（maxWidth）に収まるよう自動で文字サイズを縮小し、最小サイズでも収まらなければ2行に折り返す
-  function drawAddressSmart(page, font, text, x, y, maxWidth = 172, baseSize = 9.5, minSize = 6.5) {
+  function drawAddressSmart(page, font, text, x, y, maxWidth = 170, baseSize = 9.5, minSize = 6.5) {
     const str = String(text || '').trim();
     if (!str) return;
 
@@ -672,7 +680,6 @@
       return;
     }
 
-    // 最小サイズでもはみ出す場合は2行に折り返し
     let splitIdx = Math.floor(str.length / 2);
     for (let i = 1; i <= str.length - 1; i++) {
       const line1 = str.slice(0, i);
@@ -684,7 +691,7 @@
     }
     const line1 = str.slice(0, splitIdx);
     const line2 = str.slice(splitIdx);
-    const lineGap = minSize + 2.2;
+    const lineGap = minSize + 2.0;
     page.drawText(line1, { x, y: y + lineGap / 2, size: minSize, font, color: PDFLib.rgb(0, 0, 0) });
     page.drawText(line2, { x, y: y - lineGap / 2, size: minSize, font, color: PDFLib.rgb(0, 0, 0) });
   }
@@ -696,10 +703,10 @@
         period:          { x: 145, y: 680, size: 11 },
         gender:          { x: 465, y: 680, size: 11 },
         name:            { x: 145, y: 652, size: 11 },
-        prev_div:        { x: 465, y: 656, size: 11 }, // 「8」を少し上へ調整
+        prev_div:        { x: 465, y: 656, size: 11 },
         director:        { x: 245, y: 571, size: 11 },
         playersStart:    { x: 245, y: 544, stepY: 27.1, count: 10, prefix: 'player_', size: 11 },
-        common_year:     { x: 108, y: 260, size: 10 }, // 日付を少し上へ調整
+        common_year:     { x: 108, y: 260, size: 10 },
         common_month:    { x: 170, y: 260, size: 10 },
         common_day:      { x: 226, y: 260, size: 10 },
         common_rep_addr: { x: 356, y: 158, size: 9.5, maxWidth: 172 },
@@ -715,38 +722,38 @@
     doubles: {
       pageIndex: 1,
       fields: {
-        name:            { x: 145, y: 652, size: 11 },
-        director:        { x: 245, y: 571, size: 11 },
-        captain:         { x: 245, y: 544, size: 11 },
-        playersStart:    { x: 245, y: 517, stepY: 27.1, count: 6, prefix: 'player_', size: 11 },
-        common_year:     { x: 108, y: 284, size: 10 },
-        common_month:    { x: 170, y: 284, size: 10 },
-        common_day:      { x: 226, y: 284, size: 10 },
-        common_rep_addr: { x: 356, y: 185, size: 9.5, maxWidth: 172 },
-        common_rep_name: { x: 365, y: 158, size: 10.5 },
-        common_tel1:     { x: 365, y: 132, size: 10 },
-        common_tel2:     { x: 422, y: 132, size: 10 },
-        common_tel3:     { x: 482, y: 132, size: 10 },
-        common_mob1:     { x: 365, y: 106, size: 10 },
-        common_mob2:     { x: 422, y: 106, size: 10 },
-        common_mob3:     { x: 482, y: 106, size: 10 }
+        name:            { x: 145, y: 676, size: 11 },
+        director:        { x: 245, y: 577.5, size: 11 },
+        captain:         { x: 245, y: 544.8, size: 11 },
+        playersStart:    { x: 245, y: 512.2, stepY: 32.65, count: 6, prefix: 'player_', size: 11 },
+        common_year:     { x: 106, y: 304.0, size: 10 },
+        common_month:    { x: 168, y: 304.0, size: 10 },
+        common_day:      { x: 226, y: 304.0, size: 10 },
+        common_rep_addr: { x: 355, y: 188.6, size: 9.5, maxWidth: 170 },
+        common_rep_name: { x: 365, y: 159.8, size: 10.5 },
+        common_tel1:     { x: 365, y: 131.0, size: 10 },
+        common_tel2:     { x: 422, y: 131.0, size: 10 },
+        common_tel3:     { x: 482, y: 131.0, size: 10 },
+        common_mob1:     { x: 365, y: 102.2, size: 10 },
+        common_mob2:     { x: 422, y: 102.2, size: 10 },
+        common_mob3:     { x: 482, y: 102.2, size: 10 }
       }
     },
     individual: {
       pageIndex: 2,
       fields: {
-        ind_org:         { x: 135, y: 710, size: 11 },
-        common_year:     { x: 362, y: 359, size: 10 },
-        common_month:    { x: 422, y: 359, size: 10 },
-        common_day:      { x: 475, y: 359, size: 10 },
-        common_rep_addr: { x: 356, y: 234, size: 9, maxWidth: 172 },
-        common_rep_name: { x: 380, y: 192, size: 10 },
-        common_tel1:     { x: 380, y: 150, size: 9.5 },
-        common_tel2:     { x: 440, y: 150, size: 9.5 },
-        common_tel3:     { x: 500, y: 150, size: 9.5 },
-        common_mob1:     { x: 380, y: 108, size: 9.5 },
-        common_mob2:     { x: 440, y: 108, size: 9.5 },
-        common_mob3:     { x: 500, y: 108, size: 9.5 }
+        ind_org:         { x: 135, y: 711.5, size: 11 },
+        common_year:     { x: 346, y: 345.0, size: 9.5 },
+        common_month:    { x: 405, y: 345.0, size: 9.5 },
+        common_day:      { x: 460, y: 345.0, size: 9.5 },
+        common_rep_addr: { x: 352, y: 193.0, size: 9.0, maxWidth: 160 },
+        common_rep_name: { x: 365, y: 186.5, size: 10.0 },
+        common_tel1:     { x: 365, y: 148.0, size: 9.5 },
+        common_tel2:     { x: 422, y: 148.0, size: 9.5 },
+        common_tel3:     { x: 480, y: 148.0, size: 9.5 },
+        common_mob1:     { x: 365, y: 111.0, size: 9.5 },
+        common_mob2:     { x: 422, y: 111.0, size: 9.5 },
+        common_mob3:     { x: 480, y: 111.0, size: 9.5 }
       }
     }
   };
@@ -761,7 +768,7 @@
       if (!key.startsWith('common_')) return;
       const val = document.getElementById(key)?.value || '';
       if (key === 'common_rep_addr') {
-        drawAddressSmart(page, font, val, pos.x, pos.y, pos.maxWidth || 172, pos.size, 6.5);
+        drawAddressSmart(page, font, val, pos.x, pos.y, pos.maxWidth || 170, pos.size, 6.5);
       } else {
         draw(val, pos.x, pos.y, pos.size);
       }
@@ -825,21 +832,21 @@
         draw(orgVal, cfg.fields.ind_org.x, cfg.fields.ind_org.y, cfg.fields.ind_org.size);
         drawCommonFields(page, customFont, cfg);
 
-        const startY = 656;
-        const stepY = 21;
+        const startY = 627.1;
+        const stepY = 18.72;
         for (let i = 1; i <= 30; i++) {
           const y = startY - (i - 1) * stepY;
-          draw(document.getElementById(`ind_name_${i}`).value,   78,  y, 9.5);
-          draw(document.getElementById(`ind_gender_${i}`).value, 182, y, 9.5);
-          draw(document.getElementById(`ind_cat_${i}`).value,    214, y, 9.5);
-          draw(document.getElementById(`ind_div_${i}`).value,    248, y, 9.5);
+          draw(document.getElementById(`ind_name_${i}`).value,   77.0,  y, 9.0);
+          draw(document.getElementById(`ind_gender_${i}`).value, 186.5, y, 9.0);
+          draw(document.getElementById(`ind_cat_${i}`).value,    220.5, y, 9.0);
+          draw(document.getElementById(`ind_div_${i}`).value,    254.5, y, 9.0);
         }
         const fee = calcIndividualFee();
-        draw(fee.adultCount,                385, 486, 10);
-        draw(fee.adultFee.toLocaleString(), 502, 486, 10);
-        draw(fee.youthCount,                385, 465, 10);
-        draw(fee.youthFee.toLocaleString(), 502, 465, 10);
-        draw(fee.total.toLocaleString(),     502, 444, 10);
+        draw(fee.adultCount,                365, 458.5, 9.5);
+        draw(fee.adultFee.toLocaleString(), 485, 458.5, 9.5);
+        draw(fee.youthCount,                365, 439.0, 9.5);
+        draw(fee.youthFee.toLocaleString(), 485, 439.0, 9.5);
+        draw(fee.total.toLocaleString(),     485, 420.0, 9.5);
       }
 
       const outBytes = await outDoc.save();
